@@ -168,6 +168,26 @@ pub const FEATURE_STATE_REQUIRES: &str = "state_requires";
 /// does not say it.
 pub const FEATURE_PROTOCOL_2: &str = "protocol_2";
 
+/// What a server that keeps movable agents' poses says on `INIT` (in `features`): an agent
+/// sends `POSE` to no other.
+pub const FEATURE_POSE: &str = "pose";
+
+/// A 4x4 affine matrix, row-major, in meters with Y up.
+pub type Affine = [[f64; 4]; 4];
+
+/// How sure a movable agent is of its pose.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum PoseState {
+    /// It stands there.
+    #[default]
+    Placed,
+    /// On its way.
+    Moving,
+    /// A move failed: last known there.
+    Unsure,
+}
+
 /// A request to run an action.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Assign {
@@ -274,6 +294,9 @@ pub enum ToAgent {
         /// The agent drops what is at or below it and sends the rest.
         #[serde(default)]
         positions: BTreeMap<String, u64>,
+        /// What this server reads beyond the base protocol ([`FEATURE_POSE`]).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        features: Vec<String>,
     },
     Assign(Box<Assign>),
     Cancel {
@@ -735,6 +758,21 @@ pub enum FromAgent<D = AgentDeclaration> {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         task: Option<String>,
     },
+    /// Where a movable agent's body is in its frame, as only the agent itself says. Sent as
+    /// often as the agent likes, to a server that says [`FEATURE_POSE`].
+    Pose {
+        /// Left out: where it was last.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pose: Option<Affine>,
+        #[serde(default)]
+        state: PoseState,
+        /// Where it is going, while moving.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        moving_to: Option<Affine>,
+        /// The task that moved it, if one did.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        task: Option<String>,
+    },
     /// The agent holds a value in memory under `resource_id`, an id it minted
     /// itself. The value is referenced by that id right away; the server only
     /// records the drawer.
@@ -932,7 +970,7 @@ impl<D> FromAgent<D> {
         )
     }
 
-    /// The task a frame belongs to: for `STATE_UPDATE` and `STATE_PATCH` the changing task, for
+    /// The task a frame belongs to: for `STATE_UPDATE`, `STATE_PATCH` and `POSE` the changing task, for
     /// `LOCK`/`UNLOCK` the holder, for `SHELVE` the task that shelved.
     pub fn task(&self) -> Option<&str> {
         match self {
@@ -954,6 +992,7 @@ impl<D> FromAgent<D> {
             FromAgent::Unlock { task, .. } => task.as_deref(),
             FromAgent::StatePatch { task_id, .. } => task_id.as_deref(),
             FromAgent::StateUpdate { task, .. } => task.as_deref(),
+            FromAgent::Pose { task, .. } => task.as_deref(),
             FromAgent::Shelve { task, .. } => task.as_deref(),
             _ => None,
         }
@@ -1039,6 +1078,29 @@ mod tests {
     use super::*;
     use alloc::vec;
     use serde_json::json;
+
+    /// As the Python runtime writes it.
+    #[test]
+    fn parses_a_pose() {
+        let frame: Envelope = serde_json::from_str(
+            r#"{"id":"1","type":"POSE","state":"MOVING","moving_to":[[1.0,0.0,0.0,2.0],[0.0,1.0,0.0,0.0],[-0.0,0.0,1.0,0.0],[0.0,0.0,0.0,1.0]],"task":"7"}"#,
+        )
+        .unwrap();
+        let FromAgent::Pose {
+            pose,
+            state,
+            moving_to,
+            task,
+        } = frame.message
+        else {
+            panic!()
+        };
+        assert_eq!(
+            (pose, state, task.as_deref()),
+            (None, PoseState::Moving, Some("7"))
+        );
+        assert_eq!(moving_to.unwrap()[0][3], 2.0);
+    }
 
     #[test]
     fn parses_server_frames() {
