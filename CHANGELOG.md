@@ -1,6 +1,19 @@
 # CHANGELOG
 
 
+## v0.28.0 (2026-12-17)
+
+### Features
+
+- **protocol**: A movable agent reports its pose (POSE)
+  ([`7d7e0c6`](https://github.com/arkitektio/arkirust/commit/7d7e0c6fb511687dfea0b2a3069553cbeabb3bf3))
+
+`FromAgent::Pose` says where the agent's body is in its frame, sent only to a server that says
+  `pose` in `Init.features`.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+
 ## v0.27.0 (2026-11-21)
 
 ### Features
