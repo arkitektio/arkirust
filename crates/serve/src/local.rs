@@ -583,6 +583,7 @@ fn build_assign(
         traceparent: None,
         resume: None,
         state_requires: vec![],
+        held_locks: vec![],
     })
 }
 

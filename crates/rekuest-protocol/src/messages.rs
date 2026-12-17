@@ -172,10 +172,36 @@ pub const FEATURE_PROTOCOL_2: &str = "protocol_2";
 /// sends `POSE` to no other.
 pub const FEATURE_POSE: &str = "pose";
 
+/// Locks across agents. A server says it on `INIT` when it takes `REQUEST_LOCKS`, `WAITING` and
+/// `PLACEMENT`; an agent on `REGISTER` when it takes `REQUEST_LOCK`: nobody is sent what it
+/// does not say.
+pub const FEATURE_LOCKS: &str = "locks";
+
+/// A lock a task asks for (`REQUEST_LOCKS`): one of a dependency (`dependency` and `key`), one
+/// of an agent the task was handed (`agent` and `key`: a thing's `moving`), or a `slot` by its id.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LockRef {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dependency: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot: Option<String>,
+}
+
+/// A lock of the agent it is sent to, and the task of another agent that has it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HeldLock {
+    pub key: String,
+    pub task: String,
+}
+
 /// A 4x4 affine matrix, row-major, in meters with Y up.
 pub type Affine = [[f64; 4]; 4];
 
-/// How sure a movable agent is of its pose.
+/// How sure it is where something is: a movable agent's body (`POSE`), a thing (`PLACEMENT`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum PoseState {
@@ -237,6 +263,10 @@ pub struct Assign {
     /// What the agent's state must hold for the task to run (see [`StateRequirement`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub state_requires: Vec<StateRequirement>,
+    /// Locks of this agent that a task above this one has: it runs under them, so it does not
+    /// wait for them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_locks: Vec<HeldLock>,
 }
 
 /// One value a workflow recorded, keyed as the workflow named it.
@@ -297,8 +327,30 @@ pub enum ToAgent {
         /// What this server reads beyond the base protocol ([`FEATURE_POSE`]).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         features: Vec<String>,
+        /// Which of its locks tasks of other agents have: a process that just started takes
+        /// them for those tasks before it runs anything.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        locks: Vec<HeldLock>,
     },
     Assign(Box<Assign>),
+    /// Take your lock `key` for `task`, another agent's, as soon as it is free: answered with
+    /// `LOCK`. Asked again for a lock it has, it has it.
+    RequestLock {
+        key: String,
+        task: String,
+    },
+    /// `task` needs your lock `key` no more, or waits for it no longer: answered with `UNLOCK`.
+    RequestUnlock {
+        key: String,
+        task: String,
+    },
+    /// The answer to a `REQUEST_LOCKS`, once `task` has them all; or why it never will (`error`).
+    LocksResponse {
+        request: String,
+        task: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+    },
     Cancel {
         task: String,
     },
@@ -748,11 +800,13 @@ pub enum FromAgent<D = AgentDeclaration> {
         session_id: String,
         states: Map<String, Value>,
     },
+    /// The answer to a `REQUEST_LOCK`: `task` has the lock. (An agent from before that sends it
+    /// for its own tasks too.)
     Lock {
         key: String,
         task: String,
     },
-    /// `task` is the task that held the lock.
+    /// `task`, which had the lock or waited for it, does not any more.
     Unlock {
         key: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -772,6 +826,38 @@ pub enum FromAgent<D = AgentDeclaration> {
         /// The task that moved it, if one did.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         task: Option<String>,
+    },
+    /// Ask for locks of things, slots and other agents: all of them or none. Answered with
+    /// `LOCKS_RESPONSE` once the task has them, however long that takes. Asking again for what
+    /// the task has is answered at once (a resumed workflow).
+    RequestLocks {
+        task: String,
+        locks: Vec<LockRef>,
+    },
+    /// The locks asked for in `request` (the id of that `REQUEST_LOCKS`) are needed no more, or
+    /// waited for no longer.
+    RequestUnlock {
+        task: String,
+        request: String,
+    },
+    /// The task waits for `lock` of this agent, which `held_by` has; without `lock`, it waits no
+    /// more. Sent only when it has to wait.
+    Waiting {
+        task: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lock: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        held_by: Option<String>,
+    },
+    /// Where the task says `thing` is: on its way to `slot`, in it, or unsure. Taken only from a
+    /// task that has the thing's `moving` lock.
+    Placement {
+        task: String,
+        thing: String,
+        #[serde(default)]
+        state: PoseState,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        slot: Option<String>,
     },
     /// The agent holds a value in memory under `resource_id`, an id it minted
     /// itself. The value is referenced by that id right away; the server only
@@ -988,6 +1074,10 @@ impl<D> FromAgent<D> {
             | FromAgent::Inform { task, .. }
             | FromAgent::Resumed { task }
             | FromAgent::Effect { task, .. }
+            | FromAgent::RequestLocks { task, .. }
+            | FromAgent::RequestUnlock { task, .. }
+            | FromAgent::Waiting { task, .. }
+            | FromAgent::Placement { task, .. }
             | FromAgent::Lock { task, .. } => Some(task),
             FromAgent::Unlock { task, .. } => task.as_deref(),
             FromAgent::StatePatch { task_id, .. } => task_id.as_deref(),
@@ -1100,6 +1190,22 @@ mod tests {
             (None, PoseState::Moving, Some("7"))
         );
         assert_eq!(moving_to.unwrap()[0][3], 2.0);
+    }
+
+    #[test]
+    fn locks_are_asked_for_and_answered() {
+        let asked: Envelope = serde_json::from_value(json!({
+            "type": "REQUEST_LOCKS", "id": "r1", "task": "981",
+            "locks": [{"agent": "12", "key": "moving"}, {"slot": "7"}]
+        }))
+        .unwrap();
+        assert!(!asked.message.is_unnumbered());
+        assert_eq!(asked.message.task(), Some("981"));
+        let answer =
+            parse_to_agent(r#"{"type":"LOCKS_RESPONSE","request":"r1","task":"981"}"#).unwrap();
+        assert!(answer.is_command());
+        let ask = parse_to_agent(r#"{"type":"REQUEST_LOCK","key":"motion","task":"5"}"#).unwrap();
+        assert!(matches!(ask, ToAgent::RequestLock { ref key, .. } if key == "motion"));
     }
 
     #[test]
