@@ -1,6 +1,20 @@
 # CHANGELOG
 
 
+## v0.29.0 (2026-12-17)
+
+### Features
+
+- **protocol**: Locks of things, slots and other agents
+  ([`d941492`](https://github.com/arkitektio/arkirust/commit/d9414924fec2709a044c887c50b5c0c843f1c6fd))
+
+A task asks for locks (REQUEST_LOCKS), the server answers once it has them (LOCKS_RESPONSE); an
+  agent lends its own (REQUEST_LOCK, answered by LOCK). WAITING says what a task waits for,
+  PLACEMENT where a thing it moves is. Both sides say `locks` in their features.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+
 ## v0.28.0 (2026-12-17)
 
 ### Features
