@@ -34,19 +34,13 @@ use crate::entry::JournalEntry;
 use crate::outbox::Outbox;
 use crate::policy::ConnectionPolicy;
 use crate::prelude::*;
+use crate::protocol::close_codes;
 use crate::protocol::definition::AgentDeclaration;
 use crate::protocol::messages::{
     parse_to_agent_frame, Diagnostic, Envelope, FromAgent, TaskStatus, ToAgent, ToAgentFrame,
     FEATURE_PROTOCOL_2,
 };
 use crate::rng::Rng;
-
-/// Close codes after which reconnecting is pointless.
-pub const CLOSE_BLOCKED: u16 = 4003;
-pub const CLOSE_BUSY: u16 = 4004;
-pub const CLOSE_KICKED: u16 = 4005;
-/// A frame came before `REGISTER` was through: the server wants a fresh connection.
-pub const CLOSE_BEFORE_REGISTRATION: u16 = 3004;
 
 /// No frame from the server for this long means the connection is dead (the server heartbeats).
 pub const IDLE_TIMEOUT: Duration = Duration::from_secs(120);
@@ -138,8 +132,14 @@ pub enum Event {
     Message(ToAgent),
     /// Everything of `session` up to `pos` is persisted by the server.
     Acked { session: String, pos: u64 },
-    /// An `ASSIGN` that did not parse: report the task as critical.
-    MalformedAssign { task: String, error: String },
+    /// A command about `task` that did not parse. What it asked for cannot be known: report
+    /// the task as critical, and stop it if it runs. Unless it `assigns` the task, only for a
+    /// task this agent has: of any other nothing is said, readable or not.
+    MalformedCommand {
+        task: String,
+        assigns: bool,
+        error: String,
+    },
     /// The session is over; nothing else will happen.
     Ended(SessionError),
 }
@@ -189,6 +189,8 @@ pub struct Session {
     nonce: Option<String>,
     /// The highest command position handed on (or held for the app) by this process.
     commands_seen: u64,
+    /// The largest frame the server reads, if it said.
+    max_frame_bytes: Option<u64>,
 }
 
 impl Session {
@@ -213,6 +215,7 @@ impl Session {
             rng,
             nonce: None,
             commands_seen: 0,
+            max_frame_bytes: None,
         }
     }
 
@@ -322,6 +325,9 @@ impl Session {
                     .as_ref()
                     .and_then(|v| v.get("pos"))
                     .and_then(Value::as_u64);
+                if pos.is_some_and(|pos| pos <= self.commands_seen) {
+                    return self.ack_commands();
+                }
                 if self.passed_over(pos) {
                     self.ack_commands();
                 }
@@ -340,11 +346,16 @@ impl Session {
                 diagnostics,
                 nonce,
                 positions,
+                limits,
                 ..
             } => {
                 if nonce.is_some() && nonce != self.nonce {
                     tracing::info!("ignoring the INIT of a connection that is gone");
                     return;
+                }
+                self.max_frame_bytes = limits.as_ref().map(|limits| limits.max_frame_bytes);
+                if let Some(limits) = limits {
+                    self.outbox.limit_window(limits.send_window as usize);
                 }
                 for (session, projected) in positions {
                     if projected > 0 {
@@ -396,12 +407,12 @@ impl Session {
         if !self.is_connected() {
             return;
         }
-        if code == CLOSE_BEFORE_REGISTRATION {
+        if code == close_codes::BEFORE_REGISTRATION {
             tracing::info!("the server wants a fresh registration, reconnecting");
             self.attempt = 0;
             return self.disconnect(now + BOUNCE_DELAY);
         }
-        if matches!(code, CLOSE_BLOCKED | CLOSE_BUSY | CLOSE_KICKED) {
+        if !close_codes::reconnects(code) {
             return self.end(SessionError::Closed {
                 code,
                 reason: reason.to_owned(),
@@ -487,7 +498,49 @@ impl Session {
 
     /// The next frame to send on the open connection.
     pub fn poll_transmit(&mut self) -> Option<Envelope> {
-        self.control.pop_front().or_else(|| self.outbox.poll())
+        let envelope = self.control.pop_front().or_else(|| self.outbox.poll())?;
+        Some(self.within_limits(envelope))
+    }
+
+    /// A numbered frame the server would not read (it would close the connection, on every
+    /// connection) goes out as the end of its task, at the same position; one without a task
+    /// (a state's) as a position to pass over.
+    fn within_limits(&mut self, envelope: Envelope) -> Envelope {
+        let (Some(max), Some(pos)) = (self.max_frame_bytes, envelope.pos) else {
+            return envelope;
+        };
+        let size = to_text(&envelope).len() as u64;
+        if size <= max {
+            return envelope;
+        }
+        let error = format!(
+            "a report of {size} bytes is larger than the {max} bytes the server reads; \
+             store large values elsewhere and return a reference to them"
+        );
+        tracing::error!("{}", error);
+        let task = envelope.message.task().map(str::to_owned);
+        let message = match (task, &envelope.journal_session) {
+            (Some(task), _) => {
+                self.events
+                    .push_back(Event::Message(ToAgent::Interrupt { task: task.clone() }));
+                FromAgent::Critical { task, error }
+            }
+            (None, Some(session)) => {
+                return Envelope::with_id(
+                    envelope.id,
+                    FromAgent::JournalSkip {
+                        session: session.clone(),
+                        first: pos,
+                        last: pos,
+                    },
+                );
+            }
+            (None, None) => return envelope,
+        };
+        Envelope {
+            message,
+            ..envelope
+        }
     }
 
     pub fn poll_event(&mut self) -> Option<Event> {
@@ -655,20 +708,23 @@ impl Session {
             .push_back(Envelope::with_id(id, FromAgent::CommandAck { through }));
     }
 
-    /// A frame that did not parse. A broken `ASSIGN` is answered so the
-    /// caller is not left waiting; anything else is logged.
+    /// A frame that did not parse. A command about a task is answered with the task's end, so
+    /// the caller is not left waiting; anything else is logged.
     fn reject_frame(&mut self, raw: Option<Value>, error: serde_json::Error) {
-        let task = raw
-            .as_ref()
-            .filter(|v| v.get("type").and_then(Value::as_str) == Some("ASSIGN"))
-            .and_then(|v| v.get("task"))
-            .and_then(Value::as_str);
-        match task {
-            Some(task) => self.events.push_back(Event::MalformedAssign {
+        let named = |key: &str| raw.as_ref()?.get(key)?.as_str();
+        match (named("type"), named("task")) {
+            (
+                Some(
+                    kind @ ("ASSIGN" | "CANCEL" | "INTERRUPT" | "PAUSE" | "RESUME" | "DECIDE"
+                    | "BLOK_REFUSED"),
+                ),
+                Some(task),
+            ) => self.events.push_back(Event::MalformedCommand {
                 task: task.to_owned(),
-                error: format!("malformed ASSIGN: {error}"),
+                assigns: kind == "ASSIGN",
+                error: format!("malformed {kind}: {error}"),
             }),
-            None => tracing::warn!("could not parse a server frame: {}", error),
+            _ => tracing::warn!("could not parse a server frame: {}", error),
         }
     }
 
@@ -688,17 +744,12 @@ impl Session {
             self.attempt = 0;
         }
         self.attempt += 1;
-        if self.attempt > policy.max_retries {
+        if policy.max_retries.is_some_and(|max| self.attempt > max) {
             return self.end(SessionError::Exhausted(self.attempt - 1));
         }
         let sample = self.rng.jitter();
         let delay = self.config.policy.delay_for(self.attempt, sample);
-        tracing::info!(
-            "reconnecting in {:?} (attempt {}/{})",
-            delay,
-            self.attempt,
-            self.config.policy.max_retries
-        );
+        tracing::info!("reconnecting in {:?} (attempt {})", delay, self.attempt);
         self.disconnect(now + delay);
     }
 

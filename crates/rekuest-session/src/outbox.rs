@@ -112,6 +112,11 @@ impl Outbox {
         self
     }
 
+    /// The server takes `window` unacknowledged frames (`INIT`'s limits): never more than ours.
+    pub fn limit_window(&mut self, window: usize) {
+        self.window = self.window.min(window.max(1));
+    }
+
     /// Queue `envelope` on the current connection (if any). Numbered ones
     /// (with `pos` and `journal_session`) are retained until acknowledged.
     pub fn push(&mut self, envelope: Envelope) {

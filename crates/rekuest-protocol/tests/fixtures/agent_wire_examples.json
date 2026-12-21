@@ -785,6 +785,11 @@
       "nonce": "nonce-1",
       "positions": {
         "journal_session-1": 7
+      },
+      "limits": {
+        "max_frame_bytes": 7,
+        "send_window": 7,
+        "heartbeat_interval": 1.5
       }
     },
     "INTERRUPT": {

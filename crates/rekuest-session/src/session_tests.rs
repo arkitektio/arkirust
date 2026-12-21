@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use crate::prelude::*;
 use crate::protocol::definition::AgentDeclaration;
 use crate::protocol::messages::{FromAgent, ToAgent};
+use crate::rng::Rng;
 use crate::session::{Event, Session, SessionConfig, SessionError, IDLE_TIMEOUT};
 use crate::testing::{Echo, FakeServer, Numberer, ServerOutput};
 use crate::{to_text, ConnectionPolicy, Outbox};
@@ -363,7 +364,7 @@ fn fatal_close_codes_kicks_and_refusals_end_the_session() {
 fn backoff_doubles_and_gives_up() {
     let mut session = Session::new(SessionConfig {
         policy: ConnectionPolicy {
-            max_retries: 3,
+            max_retries: Some(3),
             jitter: 0.0,
             ..Default::default()
         },
@@ -460,14 +461,52 @@ fn only_frames_from_the_server_keep_a_connection_alive() {
 }
 
 #[test]
-fn a_malformed_assign_is_reported_other_garbage_ignored() {
+fn a_malformed_command_is_reported_once_other_garbage_ignored() {
     let mut session = Session::new(config());
     live(&mut session, secs(0));
-    session.handle_text(secs(1), r#"{"type":"ASSIGN","id":"x","task":"t7"}"#);
+    for _ in 0..2 {
+        // The second time as a server sends it again that missed the acknowledgement.
+        session.handle_text(secs(1), r#"{"type":"ASSIGN","id":"x","pos":1,"task":"t7"}"#);
+    }
+    session.handle_text(
+        secs(1),
+        r#"{"type":"RESUME","id":"y","pos":2,"task":"t8","step":"no"}"#,
+    );
     session.handle_text(secs(1), "not json");
     assert!(matches!(
         &events(&mut session)[..],
-        [Event::MalformedAssign { task, .. }] if task == "t7"
+        [Event::MalformedCommand { task: a, .. }, Event::MalformedCommand { task: b, .. }]
+            if a == "t7" && b == "t8"
+    ));
+    assert_eq!(sent(&mut session).last().unwrap()["through"], 2);
+}
+
+#[test]
+fn a_report_the_server_would_not_read_ends_its_task_at_the_same_position() {
+    let mut session = Session::new(config());
+    registering(&mut session, secs(0));
+    session.handle_text(
+        secs(0),
+        &json!({"type": "INIT", "id": "i", "agent": "a", "limits":
+            {"max_frame_bytes": 400, "send_window": 8, "heartbeat_interval": 10.0}})
+        .to_string(),
+    );
+    events(&mut session);
+    sent(&mut session);
+    let mut journal = Numberer::new("s");
+    let message = FromAgent::Log {
+        task: "t".into(),
+        message: "x".repeat(500),
+        level: Default::default(),
+    };
+    let entry = journal.entry(&message);
+    session.send_entry(message, &entry);
+    let frames = sent(&mut session);
+    assert_eq!(types(&frames), ["CRITICAL"]);
+    assert_eq!(frames[0]["pos"], entry.pos);
+    assert!(matches!(
+        &events(&mut session)[..],
+        [Event::Message(ToAgent::Interrupt { task })] if task == "t"
     ));
 }
 
@@ -497,6 +536,67 @@ fn an_assign_held_for_activation_is_waiting_not_unknown() {
         (&answers[0]["status"], &answers[0]["request"]),
         (&serde_json::json!("WAITING"), &serde_json::json!("q-1"))
     );
+}
+
+/// A server that loses connections and acknowledgements at random, for many seeds: it still
+/// projects every report once, in order.
+#[test]
+fn every_report_is_projected_once_whatever_is_lost() {
+    for seed in 0..200 {
+        let mut dice = Rng::new(seed);
+        let mut roll = |sides: f64| ((dice.jitter() + 1.0) / 2.0 * sides) as u64;
+        let mut session = Session::with_outbox(config(), Outbox::new().with_window(4));
+        let mut journal = Numberer::new("s");
+        let mut now = Duration::ZERO;
+        let mut projected: Vec<u64> = vec![];
+        let mut reported = 0;
+        for step in 0.. {
+            assert!(step < 10_000, "seed {seed} never settles");
+            if !session.is_live() {
+                now = session.poll_timeout().unwrap_or(now).max(now);
+                session.handle_timeout(now);
+                session.connected(now, "t".into(), declaration(), None);
+                sent(&mut session);
+                let init = json!({"type": "INIT", "id": "i", "agent": "a",
+                    "positions": {"s": projected.len()}});
+                session.handle_text(now, &init.to_string());
+            }
+            if reported < 40 {
+                reported += 1;
+                let message = log("t");
+                let entry = journal.entry(&message);
+                session.send_entry(message, &entry);
+            } else if projected.len() == 40 {
+                break;
+            }
+            for frame in sent(&mut session) {
+                let Some(pos) = frame["pos"].as_u64() else {
+                    continue;
+                };
+                // Now and then a frame is lost on a connection that lives on.
+                if roll(10.0) == 0 {
+                    continue;
+                }
+                let expected = projected.len() as u64 + 1;
+                let answer = if pos > expected {
+                    json!({"type": "JOURNAL_NACK", "id": "n", "journal_session": "s", "expected": expected})
+                } else {
+                    if pos == expected {
+                        projected.push(pos);
+                    }
+                    json!({"type": "JOURNAL_ACK", "id": "k", "journal_session": "s", "through": projected.len()})
+                };
+                if roll(4.0) != 0 {
+                    session.handle_text(now, &answer.to_string());
+                }
+            }
+            if roll(5.0) == 0 {
+                session.handle_disconnect(now, "lost");
+            }
+            events(&mut session);
+        }
+        assert_eq!(projected, (1..=40).collect::<Vec<_>>(), "seed {seed}");
+    }
 }
 
 /// The shared scenario, driven synchronously: the reference the async

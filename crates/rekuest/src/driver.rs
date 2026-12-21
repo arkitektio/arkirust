@@ -137,11 +137,13 @@ impl Driver {
     pub fn poll(&self, now: Duration) -> Polled {
         let mut session = self.shared.lock();
         session.handle_timeout(now);
+        // Frames first: one too large for the server leaves an event (stop its task).
+        let frames = core::iter::from_fn(|| session.poll_transmit())
+            .map(|envelope| to_text(&envelope))
+            .collect();
         Polled {
             events: core::iter::from_fn(|| session.poll_event()).collect(),
-            frames: core::iter::from_fn(|| session.poll_transmit())
-                .map(|envelope| to_text(&envelope))
-                .collect(),
+            frames,
             deadline: session.poll_timeout(),
         }
     }
@@ -180,8 +182,21 @@ impl Driver {
                 });
             }
             Event::Message(message) => self.dispatch(message),
-            Event::MalformedAssign { task, error } => {
-                self.journal.emit(FromAgent::Critical { task, error }, None)
+            Event::MalformedCommand {
+                task,
+                assigns,
+                error,
+            } => {
+                if assigns || self.executor.is_running(&task) {
+                    self.journal.emit(
+                        FromAgent::Critical {
+                            task: task.clone(),
+                            error,
+                        },
+                        None,
+                    );
+                    self.executor.interrupt(&task);
+                }
             }
             other => return Some(other),
         }

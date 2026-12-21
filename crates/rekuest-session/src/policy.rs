@@ -5,7 +5,8 @@ use core::time::Duration;
 /// Exponential backoff between reconnect attempts.
 #[derive(Debug, Clone)]
 pub struct ConnectionPolicy {
-    pub max_retries: usize,
+    /// Failed attempts in a row before the session ends. `None`: it never gives up.
+    pub max_retries: Option<usize>,
     pub initial: Duration,
     pub factor: f64,
     pub max: Duration,
@@ -17,10 +18,11 @@ pub struct ConnectionPolicy {
 impl Default for ConnectionPolicy {
     fn default() -> Self {
         Self {
-            max_retries: 5,
+            max_retries: None,
             initial: Duration::from_secs(1),
             factor: 2.0,
-            max: Duration::from_secs(60),
+            // Within the time a server gives an agent to come back.
+            max: Duration::from_secs(15),
             jitter: 0.1,
             reset_after: Duration::from_secs(30),
         }

@@ -177,6 +177,18 @@ pub const FEATURE_POSE: &str = "pose";
 /// does not say.
 pub const FEATURE_LOCKS: &str = "locks";
 
+/// What a server takes of one agent (`INIT`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Limits {
+    /// The largest frame it reads, in bytes. A larger one ends the connection: a report that
+    /// is larger ends its task instead, before it is sent.
+    pub max_frame_bytes: u64,
+    /// How many numbered frames may be sent and not yet acknowledged.
+    pub send_window: u32,
+    /// How often it sends a `HEARTBEAT`, in seconds.
+    pub heartbeat_interval: f64,
+}
+
 /// A lock a task asks for (`REQUEST_LOCKS`): one of a dependency (`dependency` and `key`), one
 /// of an agent the task was handed (`agent` and `key`: a thing's `moving`), or a `slot` by its id.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -331,6 +343,9 @@ pub enum ToAgent {
         /// them for those tasks before it runs anything.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         locks: Vec<HeldLock>,
+        /// What this server takes. None from one that does not say.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        limits: Option<Limits>,
     },
     Assign(Box<Assign>),
     /// Take your lock `key` for `task`, another agent's, as soon as it is free: answered with
