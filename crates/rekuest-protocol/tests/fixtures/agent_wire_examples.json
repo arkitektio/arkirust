@@ -589,6 +589,17 @@
       "id": "id-1",
       "type": "INQUIRE_REQUEST",
       "task": "task-1"
+    },
+    "COLLECT_REQUEST": {
+      "id": "id-1",
+      "type": "COLLECT_REQUEST",
+      "parent": "task-1",
+      "drawers": [
+        "drawer-1"
+      ],
+      "pos": 7,
+      "journal_session": "journal_session-1",
+      "agent_ts": 1.5
     }
   },
   "to_agent": {

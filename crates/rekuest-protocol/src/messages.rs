@@ -892,6 +892,12 @@ pub enum FromAgent<D = AgentDeclaration> {
     Unshelve {
         drawer: String,
     },
+    /// A workflow is done with shelved values of its run: `parent` is the task saying so,
+    /// `drawers` their resource ids. The agents that keep them get a `COLLECT`. Never answered.
+    CollectRequest {
+        parent: String,
+        drawers: Vec<String>,
+    },
     /// A value the task took from outside itself (the clock, randomness, a
     /// deadline), recorded so a replay can return the same value.
     Effect {
