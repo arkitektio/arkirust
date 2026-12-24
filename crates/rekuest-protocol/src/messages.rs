@@ -943,9 +943,9 @@ pub enum FromAgent<D = AgentDeclaration> {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         state_requires: Vec<StateRequirement>,
         /// What to do with the child should its agent be lost while it runs: `FAIL` (it ends
-        /// lost), `RESUME` (a workflow goes on from what it recorded) or `RESTART` (an action
-        /// declared idempotent is run again from the start). Left out, a workflow resumes and
-        /// anything else ends lost.
+        /// lost), `RESUME` (a workflow goes on from what it recorded) or `RESTART` (anything else
+        /// is run again from the start: that a repeat is fine is the caller's judgement). Left
+        /// out, a workflow resumes and anything else ends lost.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         on_lost: Option<String>,
         /// How often the child may be sent again (resumed or restarted) before it ends lost
