@@ -55,7 +55,6 @@ fn api_definition(d: &Definition) -> Value {
         "stateful": d.stateful,
         "pure": null,
         "idempotent": null,
-        "allowProbe": null,
         "catalogs": null,
         "args": d.args.iter().map(|p| api_port(p, true)).collect::<Vec<_>>(),
         "returns": d.returns.iter().map(|p| api_port(p, false)).collect::<Vec<_>>(),

@@ -19,9 +19,9 @@
 //! reports, [`StateMut`](arkitekt_spec::StateMut) changes) refuse to act on a
 //! closed gate *before* they change anything.
 //!
-//! Not numbered: `REGISTER`, `HEARTBEAT_ANSWER`, requests (`ASSIGN_REQUEST`)
-//! and every frame of a probe task (see [`crate::messages::is_probe_task`]).
-//! They are handed on as they are and never recorded.
+//! Not numbered: `REGISTER`, `HEARTBEAT_ANSWER` and the other frames
+//! [`FromAgent::is_unnumbered`] names. They are handed on as they are and never
+//! recorded.
 
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -37,7 +37,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::emit::Emitter;
-use crate::messages::{is_probe_task, FromAgent, TaskStatus};
+use crate::messages::{FromAgent, TaskStatus};
 use crate::state::apply_op;
 pub use arkitekt_spec::task::{GatePass, TaskGate};
 
@@ -540,7 +540,7 @@ impl Journal {
 
     /// Keep what a task's report says of where the task stands.
     fn note_report(state: &mut JournalState, message: &FromAgent) {
-        let Some(task) = message.task().filter(|task| !is_probe_task(task)) else {
+        let Some(task) = message.task() else {
             return;
         };
         if message.is_terminal() {
@@ -616,17 +616,6 @@ impl Journal {
             }
             _ => {}
         }
-        // A probe is ephemeral: its frames are handed on (in order, under the
-        // lock), never numbered. Except the state patches it causes: the
-        // revision chain has no holes. They carry no task step.
-        let probe_patch = matches!(
-            message,
-            FromAgent::StateUpdate { .. } | FromAgent::StatePatch { .. }
-        ) && message.is_probe();
-        if message.is_probe() && !probe_patch {
-            return self.inner.emit(message, action_key);
-        }
-
         let task_id = message.task().map(str::to_owned);
         let payload = serde_json::to_value(&message).unwrap_or(Value::Null);
         match self.append(
@@ -635,7 +624,7 @@ impl Journal {
             action_key.map(str::to_owned),
             subject_of(&message),
             payload,
-            owned && !probe_patch,
+            owned,
         ) {
             Some(entry) => self.inner.emit_entry(message, action_key, &entry),
             None => self.inner.emit(message, action_key),
@@ -755,12 +744,14 @@ mod tests {
             },
             None,
         );
-        // Probes and requests are handed on unnumbered.
+        // A read is handed on unnumbered.
         journal.emit(
-            FromAgent::Log {
-                task: "p-1".into(),
-                message: "probing".into(),
-                level: Default::default(),
+            FromAgent::StateRevisionRequest {
+                parent: "t".into(),
+                dependency: "camera".into(),
+                state: "Camera".into(),
+                since: None,
+                paths: Vec::new(),
             },
             None,
         );
@@ -786,7 +777,7 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(i, k)| (k.to_string(), Some(i as u64 + 1)))
-            .chain([("LOG".to_string(), None)])
+            .chain([("STATE_REVISION_REQUEST".to_string(), None)])
             .collect::<Vec<_>>()
         );
 
@@ -1006,10 +997,8 @@ mod tests {
     }
 
     #[test]
-    fn probe_patches_and_unowned_reports_are_numbered_without_a_step() {
+    fn unowned_reports_are_numbered_without_a_step() {
         let journal = Journal::new(Arc::new(crate::emit::NullEmitter), None, Some("s".into()));
-        journal.emit(patch(1, "p-1"), None);
-        journal.emit(FromAgent::Completed { task: "p-1".into() }, None);
         journal.emit_unowned(
             FromAgent::Critical {
                 task: "old".into(),
@@ -1019,7 +1008,7 @@ mod tests {
         );
         journal.emit(FromAgent::Completed { task: "t".into() }, None);
         journal.locked(|view| {
-            let entries = view.recent(0, 3).unwrap();
+            let entries = view.recent(0, 2).unwrap();
             let seen: Vec<(u64, &str, Option<&str>, Option<u64>)> = entries
                 .iter()
                 .map(|e| (e.pos, e.kind.as_str(), e.task_id.as_deref(), e.step))
@@ -1027,9 +1016,8 @@ mod tests {
             assert_eq!(
                 seen,
                 [
-                    (1, "STATE_PATCH", Some("p-1"), None),
-                    (2, "CRITICAL", Some("old"), None),
-                    (3, "COMPLETED", Some("t"), Some(1)),
+                    (1, "CRITICAL", Some("old"), None),
+                    (2, "COMPLETED", Some("t"), Some(1)),
                 ]
             );
         });

@@ -242,8 +242,6 @@ pub struct Assign {
     #[serde(default)]
     pub step: Option<bool>,
     #[serde(default)]
-    pub probe: bool,
-    #[serde(default)]
     pub capture: Option<bool>,
     #[serde(default)]
     pub reference: Option<String>,
@@ -477,13 +475,6 @@ pub enum ToAgent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         error: Option<String>,
     },
-    ProbeResponse {
-        request: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        probe: Option<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        error: Option<String>,
-    },
     /// The answer to a `STATE_REVISION_REQUEST` (a workflow's guard).
     StateRevisionResponse {
         request: String,
@@ -593,9 +584,6 @@ impl ToAgent {
     /// steers it), the answers to its numbered requests, and what happened to the tasks it
     /// assigned. The rest belongs to one connection (`INIT`, `HEARTBEAT`, the acks, `KICK`,
     /// `BOUNCE`) or answers a request that is not numbered either.
-    ///
-    /// A probe's frames are commands by kind but travel unnumbered: whoever sends them
-    /// leaves `pos` out.
     pub fn is_command(&self) -> bool {
         !matches!(
             self,
@@ -608,7 +596,6 @@ impl ToAgent {
                 | ToAgent::ProtocolError { .. }
                 | ToAgent::JournalAck { .. }
                 | ToAgent::JournalNack { .. }
-                | ToAgent::ProbeResponse { .. }
                 | ToAgent::StateRevisionResponse { .. }
                 | ToAgent::Unknown
         )
@@ -969,19 +956,10 @@ pub enum FromAgent<D = AgentDeclaration> {
         /// continues from there. Left out, the child continues the parent task's own.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         traceparent: Option<String>,
-    },
-    /// Ask the server to run an action as a probe (not a task; nothing is recorded).
-    ProbeRequest {
+        /// A preview, not history: the server hides the child from task lists and deletes it a
+        /// while after the run is over. Left out, the child is kept like its parent.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        reference: Option<String>,
-        #[serde(default)]
-        args: Map<String, Value>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        action: Option<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        action_hash: Option<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        implementation: Option<String>,
+        ephemeral: Option<bool>,
     },
     /// A workflow's guard: has `state` of `dependency` changed since `since`?
     /// Without `since`, the answer is the revision to record.
@@ -1039,14 +1017,6 @@ pub enum EffectKind {
     Hold,
 }
 
-/// Tasks of a probe (`ASSIGN` with `probe: true`) have ids starting with
-/// this. Their frames are never numbered, retained or journaled.
-pub const PROBE_PREFIX: &str = "p-";
-
-pub fn is_probe_task(task: &str) -> bool {
-    task.starts_with(PROBE_PREFIX)
-}
-
 impl<D> FromAgent<D> {
     /// Events that end a task; kept until the server acknowledges them.
     pub fn is_terminal(&self) -> bool {
@@ -1061,8 +1031,7 @@ impl<D> FromAgent<D> {
     }
 
     /// Frames that never get a journal position: the handshake, the acknowledgements, and
-    /// the two requests that are answered at once and safe to lose (a probe is ephemeral, a
-    /// state revision a read).
+    /// the requests that are only a read (an inquiry, a state revision).
     pub fn is_unnumbered(&self) -> bool {
         matches!(
             self,
@@ -1072,7 +1041,6 @@ impl<D> FromAgent<D> {
                 | FromAgent::InquireRequest { .. }
                 | FromAgent::CommandAck { .. }
                 | FromAgent::JournalSkip { .. }
-                | FromAgent::ProbeRequest { .. }
                 | FromAgent::StateRevisionRequest { .. }
         )
     }
@@ -1107,11 +1075,6 @@ impl<D> FromAgent<D> {
             FromAgent::Shelve { task, .. } => task.as_deref(),
             _ => None,
         }
-    }
-
-    /// A frame of a probe task (see [`is_probe_task`]).
-    pub fn is_probe(&self) -> bool {
-        self.task().is_some_and(is_probe_task)
     }
 }
 

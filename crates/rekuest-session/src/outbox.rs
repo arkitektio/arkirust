@@ -8,7 +8,7 @@
 //! `(session, pos)` order, until a cumulative `JOURNAL_ACK` covers it; that
 //! includes terminal reports and the requests a task makes. Frames of earlier
 //! sessions (read back from the local journal after a restart) go first.
-//! Unnumbered frames (a probe's, the acknowledgements) are sent once and never
+//! Unnumbered frames (the acknowledgements, a read) are sent once and never
 //! retained. A `JOURNAL_NACK` (the server found a gap) has what is retained from
 //! the position it names sent again, in order.
 //!

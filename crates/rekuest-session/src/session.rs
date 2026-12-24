@@ -483,7 +483,7 @@ impl Session {
         }
     }
 
-    /// Queue an unnumbered message (a probe's, a state revision request) for the current connection.
+    /// Queue an unnumbered message (a state revision request) for the current connection.
     pub fn send(&mut self, message: FromAgent) {
         let id = self.mint_id();
         self.outbox.push(Envelope::with_id(id, message));

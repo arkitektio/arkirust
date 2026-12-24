@@ -323,12 +323,10 @@ mod tests {
     }
 
     #[test]
-    fn a_probe_is_never_numbered_and_a_request_is_kept_like_a_report() {
+    fn a_request_is_kept_like_a_report() {
         let driver = driver();
         live(&driver);
         let journal = driver.journal();
-        journal.emit(log("p-1"), None);
-        journal.emit(FromAgent::Completed { task: "p-1".into() }, None);
         journal.emit(
             FromAgent::AssignRequest {
                 reference: None,
@@ -352,6 +350,7 @@ mod tests {
                 on_lost: None,
                 max_resumes: None,
                 traceparent: None,
+                ephemeral: None,
             },
             None,
         );
@@ -361,12 +360,7 @@ mod tests {
             sent.iter()
                 .map(|e| (e.pos, e.task_step))
                 .collect::<Vec<_>>(),
-            [
-                (None, None),
-                (None, None),
-                (Some(1), None),
-                (Some(2), Some(1))
-            ],
+            [(Some(1), None), (Some(2), Some(1))],
             "the request is numbered in the session, and in no task of this agent"
         );
         assert_eq!(

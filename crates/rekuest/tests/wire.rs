@@ -34,11 +34,6 @@ fn from_agent_frames_round_trip() {
                 group != "unnumbered_from_agent",
                 "{name}: numbering"
             );
-            assert_eq!(
-                envelope.message.is_probe(),
-                name.starts_with("probe"),
-                "{name}: probe"
-            );
             let back = serde_json::to_value(&envelope).unwrap();
             assert_eq!(&back, frame, "{name} round-trips");
         }

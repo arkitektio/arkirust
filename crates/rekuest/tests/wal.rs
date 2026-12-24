@@ -1,7 +1,6 @@
 //! The local journal against a fake server that keeps a journal: what the
 //! server never acknowledged is re-sent after a restart, first and in order;
-//! effects and locally minted shelve ids travel in that order too; probes
-//! are never numbered.
+//! effects and locally minted shelve ids travel in that order too.
 
 #![cfg(feature = "wal")]
 
@@ -165,15 +164,6 @@ async fn unacknowledged_entries_survive_a_restart() {
         .collect();
     assert_eq!(steps, [1, 2, 3, 4, 5, 6]);
 
-    // A probe is reported, but never numbered, journaled or resent.
-    let mut probe = assign("p-1", "stamp");
-    probe["probe"] = json!(true);
-    send(&mut ws, probe).await;
-    let probe_frames = until_end(&mut ws, "p-1").await;
-    assert_eq!(probe_frames.len(), 6);
-    assert!(probe_frames
-        .iter()
-        .all(|f| f.get("pos").is_none() && f.get("task_step").is_none()));
     let sent_positions: Vec<u64> = std::iter::once(&session_init)
         .chain(&frames)
         .map(|f| f["pos"].as_u64().unwrap())
@@ -181,7 +171,6 @@ async fn unacknowledged_entries_survive_a_restart() {
     first.shutdown().await;
     drop(ws);
     let store = rekuest::store::HistoryStore::open(&db).unwrap();
-    assert!(store.journal_task_entries("p-1").await.unwrap().is_empty());
     assert_eq!(store.journal_task_entries("t1").await.unwrap().len(), 6);
 
     // Restart on the same journal: the old session comes first, in order, then the new one.

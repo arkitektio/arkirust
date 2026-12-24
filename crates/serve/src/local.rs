@@ -569,7 +569,6 @@ fn build_assign(
         parent: None,
         resolution: None,
         step,
-        probe: false,
         capture: Some(capture),
         reference,
         args,

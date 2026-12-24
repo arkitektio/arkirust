@@ -16,7 +16,6 @@
           "stateful": true,
           "pure": null,
           "idempotent": null,
-          "allowProbe": null,
           "catalogs": null,
           "args": [
             {
@@ -83,7 +82,6 @@
           "stateful": true,
           "pure": null,
           "idempotent": null,
-          "allowProbe": null,
           "catalogs": null,
           "args": [
             {
@@ -150,7 +148,6 @@
           "stateful": false,
           "pure": null,
           "idempotent": null,
-          "allowProbe": null,
           "catalogs": null,
           "args": [
             {
@@ -213,7 +210,6 @@
           "stateful": false,
           "pure": null,
           "idempotent": null,
-          "allowProbe": null,
           "catalogs": null,
           "args": [],
           "returns": [
@@ -258,7 +254,6 @@
           "stateful": false,
           "pure": null,
           "idempotent": null,
-          "allowProbe": null,
           "catalogs": null,
           "args": [],
           "returns": [
