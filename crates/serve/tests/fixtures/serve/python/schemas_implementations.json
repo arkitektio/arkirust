@@ -18,7 +18,6 @@
           "idempotent": null,
           "allowProbe": null,
           "catalogs": null,
-          "portGroups": [],
           "args": [
             {
               "key": "exposure_ms",
@@ -27,7 +26,6 @@
               "description": null,
               "identifier": null,
               "nullable": false,
-              "effects": [],
               "choices": null,
               "referenceUnit": null,
               "proposedUnits": null,
@@ -47,7 +45,6 @@
               "description": null,
               "identifier": null,
               "nullable": false,
-              "effects": [],
               "choices": null,
               "referenceUnit": null,
               "proposedUnits": null,
@@ -58,14 +55,11 @@
             }
           ],
           "kind": "FUNCTION",
-          "isTestFor": [],
-          "isDev": false
+          "isTestFor": []
         },
         "dependencies": [],
         "tracks": [],
         "interface": "set_exposure",
-        "params": null,
-        "instanceId": null,
         "locks": [
           "camera"
         ],
@@ -91,7 +85,6 @@
           "idempotent": null,
           "allowProbe": null,
           "catalogs": null,
-          "portGroups": [],
           "args": [
             {
               "key": "tag",
@@ -100,7 +93,6 @@
               "description": null,
               "identifier": null,
               "nullable": false,
-              "effects": [],
               "choices": null,
               "referenceUnit": null,
               "proposedUnits": null,
@@ -120,7 +112,6 @@
               "description": null,
               "identifier": null,
               "nullable": false,
-              "effects": [],
               "choices": null,
               "referenceUnit": null,
               "proposedUnits": null,
@@ -131,14 +122,11 @@
             }
           ],
           "kind": "FUNCTION",
-          "isTestFor": [],
-          "isDev": false
+          "isTestFor": []
         },
         "dependencies": [],
         "tracks": [],
         "interface": "add_tag",
-        "params": null,
-        "instanceId": null,
         "locks": [
           "camera"
         ],
@@ -164,7 +152,6 @@
           "idempotent": null,
           "allowProbe": null,
           "catalogs": null,
-          "portGroups": [],
           "args": [
             {
               "key": "until",
@@ -173,7 +160,6 @@
               "description": null,
               "identifier": null,
               "nullable": false,
-              "effects": [],
               "choices": null,
               "referenceUnit": null,
               "proposedUnits": null,
@@ -193,7 +179,6 @@
               "description": null,
               "identifier": null,
               "nullable": false,
-              "effects": [],
               "choices": null,
               "referenceUnit": null,
               "proposedUnits": null,
@@ -204,14 +189,11 @@
             }
           ],
           "kind": "GENERATOR",
-          "isTestFor": [],
-          "isDev": false
+          "isTestFor": []
         },
         "dependencies": [],
         "tracks": [],
         "interface": "count_up",
-        "params": null,
-        "instanceId": null,
         "locks": [],
         "optimistics": [],
         "manipulates": [],
@@ -233,7 +215,6 @@
           "idempotent": null,
           "allowProbe": null,
           "catalogs": null,
-          "portGroups": [],
           "args": [],
           "returns": [
             {
@@ -243,7 +224,6 @@
               "description": null,
               "identifier": null,
               "nullable": false,
-              "effects": [],
               "choices": null,
               "referenceUnit": null,
               "proposedUnits": null,
@@ -254,14 +234,11 @@
             }
           ],
           "kind": "FUNCTION",
-          "isTestFor": [],
-          "isDev": false
+          "isTestFor": []
         },
         "dependencies": [],
         "tracks": [],
         "interface": "explode",
-        "params": null,
-        "instanceId": null,
         "locks": [],
         "optimistics": [],
         "manipulates": [],
@@ -283,7 +260,6 @@
           "idempotent": null,
           "allowProbe": null,
           "catalogs": null,
-          "portGroups": [],
           "args": [],
           "returns": [
             {
@@ -293,7 +269,6 @@
               "description": null,
               "identifier": null,
               "nullable": false,
-              "effects": [],
               "choices": null,
               "referenceUnit": null,
               "proposedUnits": null,
@@ -304,14 +279,11 @@
             }
           ],
           "kind": "FUNCTION",
-          "isTestFor": [],
-          "isDev": false
+          "isTestFor": []
         },
         "dependencies": [],
         "tracks": [],
         "interface": "pausable",
-        "params": null,
-        "instanceId": null,
         "locks": [],
         "optimistics": [],
         "manipulates": [],

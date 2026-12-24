@@ -21,7 +21,6 @@ pub(crate) fn api_port(port: &Port, is_arg: bool) -> Value {
     p.insert("description".into(), json!(port.description));
     p.insert("identifier".into(), json!(port.identifier));
     p.insert("nullable".into(), json!(port.nullable));
-    p.insert("effects".into(), json!([]));
     p.insert("choices".into(), json!(port.choices));
     p.insert("referenceUnit".into(), Value::Null);
     p.insert("proposedUnits".into(), Value::Null);
@@ -58,12 +57,10 @@ fn api_definition(d: &Definition) -> Value {
         "idempotent": null,
         "allowProbe": null,
         "catalogs": null,
-        "portGroups": d.port_groups,
         "args": d.args.iter().map(|p| api_port(p, true)).collect::<Vec<_>>(),
         "returns": d.returns.iter().map(|p| api_port(p, false)).collect::<Vec<_>>(),
         "kind": match d.kind { ActionKind::Function => "FUNCTION", ActionKind::Generator => "GENERATOR" },
         "isTestFor": d.is_test_for,
-        "isDev": d.is_dev,
     })
 }
 
@@ -73,8 +70,6 @@ pub(crate) fn api_implementation(i: &Implementation) -> Value {
         "dependencies": i.dependencies,
         "tracks": [],
         "interface": i.interface,
-        "params": i.params,
-        "instanceId": null,
         "locks": i.locks,
         "optimistics": [],
         "manipulates": i.manipulates,

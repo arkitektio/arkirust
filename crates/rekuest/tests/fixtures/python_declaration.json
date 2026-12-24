@@ -11,7 +11,6 @@
         "name": "Greet",
         "stateful": false,
         "catalogs": null,
-        "port_groups": [],
         "args": [
           {
             "key": "name",
@@ -19,7 +18,6 @@
             "kind": "STRING",
             "description": "Who to greet",
             "nullable": false,
-            "effects": [],
             "validators": [],
             "default": null,
             "widget": null,
@@ -31,7 +29,6 @@
             "kind": "INT",
             "description": "How often",
             "nullable": true,
-            "effects": [],
             "validators": [],
             "default": 1,
             "widget": null,
@@ -45,14 +42,12 @@
             "kind": "STRING",
             "description": "The greeting",
             "nullable": false,
-            "effects": [],
             "widget": null,
             "provides": null
           }
         ],
         "kind": "FUNCTION",
-        "is_test_for": [],
-        "is_dev": false
+        "is_test_for": []
       },
       "dependencies": [],
       "tracks": [],
@@ -71,7 +66,6 @@
         "name": "Rescale",
         "stateful": false,
         "catalogs": null,
-        "port_groups": [],
         "args": [
           {
             "key": "image",
@@ -80,7 +74,6 @@
             "description": null,
             "identifier": "@mikro/arraydataset",
             "nullable": false,
-            "effects": [],
             "validators": [],
             "default": null,
             "widget": {
@@ -98,7 +91,6 @@
             "kind": "LIST",
             "description": null,
             "nullable": false,
-            "effects": [],
             "children": [
               {
                 "key": "...",
@@ -106,7 +98,6 @@
                 "kind": "FLOAT",
                 "description": null,
                 "nullable": false,
-                "effects": [],
                 "validators": [],
                 "default": null,
                 "widget": null,
@@ -124,7 +115,6 @@
             "kind": "STRING",
             "description": null,
             "nullable": true,
-            "effects": [],
             "validators": [],
             "default": null,
             "widget": null,
@@ -139,7 +129,6 @@
             "description": null,
             "identifier": "@mikro/arraydataset",
             "nullable": false,
-            "effects": [],
             "widget": null,
             "provides": null
           },
@@ -149,14 +138,12 @@
             "kind": "INT",
             "description": null,
             "nullable": false,
-            "effects": [],
             "widget": null,
             "provides": null
           }
         ],
         "kind": "FUNCTION",
-        "is_test_for": [],
-        "is_dev": false
+        "is_test_for": []
       },
       "dependencies": [],
       "tracks": [],
@@ -175,7 +162,6 @@
         "name": "No Doc",
         "stateful": false,
         "catalogs": null,
-        "port_groups": [],
         "args": [
           {
             "key": "flag",
@@ -183,7 +169,6 @@
             "kind": "BOOL",
             "description": null,
             "nullable": false,
-            "effects": [],
             "validators": [],
             "default": null,
             "widget": null,
@@ -195,7 +180,6 @@
             "kind": "DICT",
             "description": null,
             "nullable": false,
-            "effects": [],
             "children": [
               {
                 "key": "...",
@@ -203,7 +187,6 @@
                 "kind": "INT",
                 "description": null,
                 "nullable": false,
-                "effects": [],
                 "validators": [],
                 "default": null,
                 "widget": null,
@@ -218,8 +201,7 @@
         ],
         "returns": [],
         "kind": "FUNCTION",
-        "is_test_for": [],
-        "is_dev": true
+        "is_test_for": []
       },
       "dependencies": [],
       "tracks": [],

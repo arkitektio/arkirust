@@ -472,7 +472,7 @@ fn parse_params(function: &mut ItemFn) -> syn::Result<Vec<Param>> {
             if key == "value" {
                 return Err(syn::Error::new(
                     pat.ident.span(),
-                    "'value' is a reserved port key (it names a port's own value in validators and effects); rename the parameter",
+                    "'value' is a reserved port key (it names a port's own value in validators); rename the parameter",
                 ));
             }
             ParamKind::Port {
@@ -530,7 +530,6 @@ fn expand_action(options: ActionOptions, mut function: ItemFn) -> syn::Result<To
         .as_ref()
         .map(LitStr::value)
         .or(docs.description.clone());
-    let is_dev = description.is_none();
     let description = description.unwrap_or_else(|| "No Description".into());
     let collections = &options.collections;
 
@@ -801,7 +800,6 @@ fn expand_action(options: ActionOptions, mut function: ItemFn) -> syn::Result<To
             fn definition(&self) -> #p::Definition {
                 let mut definition = #p::Definition::new(#key, #name, #kind);
                 definition.description = ::core::option::Option::Some(#p::String::from(#description));
-                definition.is_dev = #is_dev;
                 definition.stateful = #stateful;
                 definition.collections = #p::vec![#(#p::String::from(#collections)),*];
                 definition.args = #p::vec![#(#arg_ports),*];

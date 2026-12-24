@@ -11,7 +11,6 @@
             "kind": "BOOL",
             "description": null,
             "nullable": false,
-            "effects": [],
             "widget": null,
             "provides": null
           },
@@ -21,7 +20,6 @@
             "kind": "FLOAT",
             "description": null,
             "nullable": false,
-            "effects": [],
             "widget": null,
             "provides": null
           },
@@ -31,7 +29,6 @@
             "kind": "LIST",
             "description": null,
             "nullable": false,
-            "effects": [],
             "children": [
               {
                 "key": "...",
@@ -39,7 +36,6 @@
                 "kind": "STRING",
                 "description": null,
                 "nullable": false,
-                "effects": [],
                 "widget": null,
                 "provides": null
               }
@@ -62,7 +58,6 @@
         "name": "Set Exposure",
         "stateful": true,
         "catalogs": null,
-        "port_groups": [],
         "args": [
           {
             "key": "exposure_ms",
@@ -70,7 +65,6 @@
             "kind": "FLOAT",
             "description": null,
             "nullable": false,
-            "effects": [],
             "validators": [],
             "default": null,
             "widget": null,
@@ -84,14 +78,12 @@
             "kind": "FLOAT",
             "description": null,
             "nullable": false,
-            "effects": [],
             "widget": null,
             "provides": null
           }
         ],
         "kind": "FUNCTION",
-        "is_test_for": [],
-        "is_dev": false
+        "is_test_for": []
       },
       "dependencies": [],
       "tracks": [],
@@ -114,7 +106,6 @@
         "name": "Add Tag",
         "stateful": true,
         "catalogs": null,
-        "port_groups": [],
         "args": [
           {
             "key": "tag",
@@ -122,7 +113,6 @@
             "kind": "STRING",
             "description": null,
             "nullable": false,
-            "effects": [],
             "validators": [],
             "default": null,
             "widget": null,
@@ -136,14 +126,12 @@
             "kind": "INT",
             "description": null,
             "nullable": false,
-            "effects": [],
             "widget": null,
             "provides": null
           }
         ],
         "kind": "FUNCTION",
-        "is_test_for": [],
-        "is_dev": false
+        "is_test_for": []
       },
       "dependencies": [],
       "tracks": [],
@@ -166,7 +154,6 @@
         "name": "Count Up",
         "stateful": false,
         "catalogs": null,
-        "port_groups": [],
         "args": [
           {
             "key": "until",
@@ -174,7 +161,6 @@
             "kind": "INT",
             "description": null,
             "nullable": false,
-            "effects": [],
             "validators": [],
             "default": null,
             "widget": null,
@@ -188,14 +174,12 @@
             "kind": "INT",
             "description": null,
             "nullable": false,
-            "effects": [],
             "widget": null,
             "provides": null
           }
         ],
         "kind": "GENERATOR",
-        "is_test_for": [],
-        "is_dev": false
+        "is_test_for": []
       },
       "dependencies": [],
       "tracks": [],
@@ -214,7 +198,6 @@
         "name": "Explode",
         "stateful": false,
         "catalogs": null,
-        "port_groups": [],
         "args": [],
         "returns": [
           {
@@ -223,14 +206,12 @@
             "kind": "INT",
             "description": null,
             "nullable": false,
-            "effects": [],
             "widget": null,
             "provides": null
           }
         ],
         "kind": "FUNCTION",
-        "is_test_for": [],
-        "is_dev": false
+        "is_test_for": []
       },
       "dependencies": [],
       "tracks": [],
@@ -249,7 +230,6 @@
         "name": "Pausable",
         "stateful": false,
         "catalogs": null,
-        "port_groups": [],
         "args": [],
         "returns": [
           {
@@ -258,14 +238,12 @@
             "kind": "STRING",
             "description": null,
             "nullable": false,
-            "effects": [],
             "widget": null,
             "provides": null
           }
         ],
         "kind": "FUNCTION",
-        "is_test_for": [],
-        "is_dev": false
+        "is_test_for": []
       },
       "dependencies": [],
       "tracks": [],

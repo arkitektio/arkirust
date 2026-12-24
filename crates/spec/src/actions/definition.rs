@@ -32,16 +32,12 @@ pub struct Definition {
     #[serde(default)]
     pub stateful: bool,
     #[serde(default)]
-    pub port_groups: Vec<Value>,
-    #[serde(default)]
     pub args: Vec<Port>,
     #[serde(default)]
     pub returns: Vec<Port>,
     pub kind: ActionKind,
     #[serde(default)]
     pub is_test_for: Vec<Value>,
-    #[serde(default)]
-    pub is_dev: bool,
     /// Where the action means to hook in (`on_scene_annotation`): hints a caller filters on,
     /// never a contract, and not part of the action's hash. Left off the wire when empty, so
     /// a definition without hints is what a server that predates them accepts.
@@ -58,12 +54,10 @@ impl Definition {
             description: None,
             collections: vec![],
             stateful: false,
-            port_groups: vec![],
             args: vec![],
             returns: vec![],
             kind,
             is_test_for: vec![],
-            is_dev: false,
             protocols: vec![],
         }
     }
@@ -76,8 +70,6 @@ pub struct Implementation {
     pub interface: String,
     #[serde(default)]
     pub dependencies: Vec<Value>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub params: Option<Value>,
     #[serde(default = "yes")]
     pub needs_token: bool,
     /// Locks held while an assignment runs.
@@ -98,7 +90,6 @@ impl Implementation {
             definition,
             interface: interface.into(),
             dependencies: vec![],
-            params: None,
             needs_token: true,
             locks: vec![],
             manipulates: vec![],
