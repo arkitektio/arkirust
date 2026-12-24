@@ -349,6 +349,7 @@ mod tests {
                 state_requires: vec![],
                 on_lost: None,
                 max_resumes: None,
+                balance: None,
                 traceparent: None,
                 ephemeral: None,
             },

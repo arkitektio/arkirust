@@ -952,6 +952,10 @@ pub enum FromAgent<D = AgentDeclaration> {
         /// after all. Left out, the server's own limit applies.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         max_resumes: Option<u32>,
+        /// Which agent runs the child when several could: `LEAST_BUSY`, `ROUND_ROBIN` or
+        /// `RANDOM`. Left out, the least busy.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        balance: Option<String>,
         /// Where in the parent's trace the call was made, as a W3C `traceparent`: the child
         /// continues from there. Left out, the child continues the parent task's own.
         #[serde(default, skip_serializing_if = "Option::is_none")]
