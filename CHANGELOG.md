@@ -1,6 +1,53 @@
 # CHANGELOG
 
 
+## v0.30.0 (2026-12-25)
+
+### Documentation
+
+- **protocol**: On_lost RESTART is the caller's judgement
+  ([`a50e829`](https://github.com/arkitektio/arkirust/commit/a50e829edefe04cd9a7fc5f641764b615b61695e))
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
+
+### Features
+
+- Agents reconnect for as long as the server is away, keep to its limits, and answer every
+  unreadable command
+  ([`0f4f366`](https://github.com/arkitektio/arkirust/commit/0f4f3669909ca79e8adba28feeacd721410c3124))
+
+One table of close codes says which ones end an agent. A report larger than the server reads ends
+  its task instead of closing every connection it is sent on.
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
+
+- Definitions declare no port groups, port effects, is_dev or implementation params
+  ([`de4079e`](https://github.com/arkitektio/arkirust/commit/de4079e562a2ee29dc182a41a90ca2e7b4a723f5))
+
+No server reads them any more. Older servers fill in their defaults.
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
+
+- Probes are gone; a call may be ephemeral
+  ([`7f05bfd`](https://github.com/arkitektio/arkirust/commit/7f05bfd4f9e6f24d56e7abfae49e86aa701ceceb))
+
+ProbeRequest, ProbeResponse and Assign.probe leave the protocol, with the task ids that began with
+  p-. AssignRequest has ephemeral instead: an ordinary task, which the server drops a while after it
+  ended. A server from before this ignores it; an agent that still sends a probe is refused.
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
+
+- **protocol**: A workflow says it is done with shelved values (COLLECT_REQUEST)
+  ([`399a114`](https://github.com/arkitektio/arkirust/commit/399a1147c2d53f0661feab5d0c1e4fa868d91158))
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
+
+- **protocol**: An assign request says how an agent is picked among several (balance)
+  ([`98ad136`](https://github.com/arkitektio/arkirust/commit/98ad13631b271260d84903798ef48e3b831ff852))
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
+
+
 ## v0.29.0 (2026-12-17)
 
 ### Features
