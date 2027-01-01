@@ -551,7 +551,23 @@
           }
         ],
         "module": "module-1"
-      }
+      },
+      "inform": "ui.scan:1"
+    },
+    "INFORM_UPDATE": {
+      "id": "id-1",
+      "pos": 7,
+      "journal_session": "journal_session-1",
+      "agent_ts": 1.5,
+      "task_step": 7,
+      "type": "INFORM_UPDATE",
+      "task": "task-1",
+      "inform": "ui.scan:1",
+      "args": {
+        "done": 3
+      },
+      "source": "<Blok kind=\"task\" context=\"panel\"><Box/></Blok>",
+      "ended": "DONE"
     },
     "COMMAND_ACK": {
       "id": "id-1",
@@ -949,7 +965,8 @@
       "type": "BLOK_REFUSED",
       "task": "task-1",
       "reason": "reason-1",
-      "pos": 7
+      "pos": 7,
+      "inform": "ui.scan:1"
     },
     "JOURNAL_NACK": {
       "id": "id-1",

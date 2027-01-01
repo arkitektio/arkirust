@@ -177,6 +177,19 @@ pub const FEATURE_POSE: &str = "pose";
 /// does not say.
 pub const FEATURE_LOCKS: &str = "locks";
 
+/// What a server that changes a blok a task shows says on `INIT` (in `features`): an agent
+/// sends `INFORM_UPDATE` to no other.
+pub const FEATURE_LIVE_INFORM: &str = "live_inform";
+
+/// How a live inform ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum InformEnd {
+    Done,
+    Failed,
+    Stopped,
+}
+
 /// What a server takes of one agent (`INIT`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Limits {
@@ -394,10 +407,14 @@ pub enum ToAgent {
         values: Option<Map<String, Value>>,
     },
     /// The blok a `HELD` or an `INFORM` carried could not be made, and why: the frame was not
-    /// kept (the task is not held, nothing is shown). Fix the blok and send it again.
+    /// kept (the task is not held, nothing is shown). Fix the blok and send it again. For an
+    /// `INFORM_UPDATE`, what was shown before it stays.
     BlokRefused {
         task: String,
         reason: String,
+        /// The live inform it is about; none for a `HELD` or an `INFORM` that is not live.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        inform: Option<String>,
     },
     Heartbeat {},
     /// Ask about a task this agent was given: answered at once with an `INQUIRY_ANSWER`. A
@@ -747,6 +764,27 @@ pub enum FromAgent<D = AgentDeclaration> {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         message: Option<String>,
         blok: TaskBlok,
+        /// The agent's name for it within the task, when it is live: `INFORM_UPDATE`s change
+        /// it. Sent again under the same name (a resumed run), it goes on as the same blok.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        inform: Option<String>,
+    },
+    /// Change a live inform in place, or end it. Only the newest state is kept: an agent merges
+    /// what it has not sent yet. One of an inform that ended, or of a task that did, is dropped.
+    InformUpdate {
+        task: String,
+        /// The name its `INFORM` gave it.
+        inform: String,
+        /// The args that changed; the others stay as they are.
+        #[serde(default, skip_serializing_if = "Map::is_empty")]
+        args: Map<String, Value>,
+        /// The whole new BSX of one shown from its `source`. One that cannot be made is
+        /// answered with `BLOK_REFUSED`, and nothing of the update counts but its `ended`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source: Option<String>,
+        /// Set on the last one. One still open when its task ends, ends with the task.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ended: Option<InformEnd>,
     },
     /// One update of a state: what takes it from one revision to the next.
     ///
@@ -1065,6 +1103,7 @@ impl<D> FromAgent<D> {
             | FromAgent::Paused { task, .. }
             | FromAgent::Held { task, .. }
             | FromAgent::Inform { task, .. }
+            | FromAgent::InformUpdate { task, .. }
             | FromAgent::Resumed { task }
             | FromAgent::Effect { task, .. }
             | FromAgent::RequestLocks { task, .. }
