@@ -1,6 +1,16 @@
 # CHANGELOG
 
 
+## v0.31.0 (2027-01-01)
+
+### Features
+
+- **protocol**: An inform can be live: its blok is updated, redrawn and ended by name
+  ([`a03977f`](https://github.com/arkitektio/arkirust/commit/a03977fc24678033520d79a47bc4cadfd4b00821))
+
+Co-Authored-By: Claude Code <noreply@anthropic.com>
+
+
 ## v0.30.0 (2026-12-25)
 
 ### Documentation
